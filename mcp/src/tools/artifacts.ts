@@ -1,8 +1,9 @@
 import { Buffer } from "node:buffer";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { HotwashClient } from "../client.js";
-import { fail, guardMutation, mutatingTool, ok, type ToolPolicy } from "./_util.js";
+import { ApiStatusError, ResponseTooLargeError, type HotwashClient } from "../client.js";
+import { fail, guardMutation, mutatingTool, ok, type ToolPolicy, READ_ONLY_TOOL, MAX_RESULT_CHARS } from "./_util.js";
+import { completeReadResult } from "./_read.js";
 
 const MAX_EVIDENCE_BYTES = 25 * 1024 * 1024;
 const MAX_BASE64_CHARS = 4 * Math.ceil(MAX_EVIDENCE_BYTES / 3);
@@ -81,4 +82,26 @@ export function registerArtifactTools(server: McpServer, client: HotwashClient, 
       }
     },
   );
+}
+
+// Complete documents are encoded in the untrusted boundary or refused, never field-truncated.
+export function registerExportTools(server: McpServer, client: HotwashClient): void {
+  server.registerTool("hotwash_export_run", {
+    description: "Export a run as a complete evidence-record JSON document in an escaped untrusted envelope, subject to byte and output character limits. Read-only; use the REST export route if refused.",
+    inputSchema: z.object({ execution_id: z.number().int().positive() }).strict(),
+    annotations: READ_ONLY_TOOL,
+  }, async ({ execution_id }) => {
+    try {
+      const document = await client.exportRun(execution_id);
+      if (!document || typeof document !== "object" || Array.isArray(document)
+          || document.format !== "evidence-record" || document.format_version !== "1") throw new Error("Invalid export");
+      const result = completeReadResult({ evidence_record: document });
+      if (!result) throw new ResponseTooLargeError(MAX_RESULT_CHARS);
+      return result;
+    } catch (error) {
+      if (error instanceof ApiStatusError) return fail(error);
+      if (error instanceof ResponseTooLargeError) return fail(new Error(`Export refused: document exceeds the output limit. Use GET /api/executions/${execution_id}/export?format=evidence-record for the full document. No partial JSON returned.`));
+      return fail(new Error("Hotwash read failed; evidence-record export unavailable"));
+    }
+  });
 }
