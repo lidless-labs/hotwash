@@ -24,7 +24,9 @@ export interface ToolPolicy {
   allowMutations: boolean;
 }
 
-// Annotation presets. Hotwash is a closed system, so openWorldHint is false.
+// Core Hotwash operations stay within the configured Hotwash service. The SOC
+// integration tools use separate presets because they inspect or affect
+// TheHive/Cortex entities outside the Hotwash run state.
 export const READ_ONLY_TOOL: ToolAnnotations = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -32,12 +34,17 @@ export const READ_ONLY_TOOL: ToolAnnotations = {
   openWorldHint: false,
 };
 
-export function mutatingTool(options: { destructive: boolean; idempotent: boolean }): ToolAnnotations {
+export const OPEN_WORLD_READ_ONLY_TOOL: ToolAnnotations = {
+  ...READ_ONLY_TOOL,
+  openWorldHint: true,
+};
+
+export function mutatingTool(options: { destructive: boolean; idempotent: boolean; openWorld?: boolean }): ToolAnnotations {
   return {
     readOnlyHint: false,
     destructiveHint: options.destructive,
     idempotentHint: options.idempotent,
-    openWorldHint: false,
+    openWorldHint: options.openWorld ?? false,
   };
 }
 

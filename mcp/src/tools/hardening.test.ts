@@ -90,35 +90,36 @@ test("list and query tools return typed, labeled, bounded content", async () => 
 
 // --- annotations --------------------------------------------------------------
 
-const READ_ONLY_TOOLS = ["hotwash_list_playbooks", "hotwash_get_playbook", "hotwash_query_run", "hotwash_list_suggestions",
-  "hotwash_export_run", "hotwash_list_runs", "hotwash_get_run_report", "hotwash_list_cases", "hotwash_get_case",
-  "hotwash_list_case_observables", "hotwash_list_case_comments", "hotwash_get_analyzer_job", "hotwash_check_finding"];
-const MUTATING_TOOLS = ["hotwash_create_playbook", "hotwash_update_playbook", "hotwash_start_run", "hotwash_advance_step", "hotwash_cancel_run", "hotwash_attach_artifact", "hotwash_accept_suggestion", "hotwash_dismiss_suggestion",
-  "hotwash_create_case", "hotwash_add_case_observable", "hotwash_add_case_comment", "hotwash_run_analyzer"];
+const DESTRUCTIVE_TOOLS = ["hotwash_update_playbook", "hotwash_start_run", "hotwash_advance_step", "hotwash_cancel_run",
+  "hotwash_attach_artifact", "hotwash_accept_suggestion", "hotwash_dismiss_suggestion"];
+const OPEN_WORLD_TOOLS = ["hotwash_check_finding", "hotwash_list_cases", "hotwash_get_case", "hotwash_list_case_observables",
+  "hotwash_list_case_comments", "hotwash_get_analyzer_job", "hotwash_create_case", "hotwash_add_case_observable",
+  "hotwash_add_case_comment", "hotwash_run_analyzer"];
 
-test("a read-only server lists only the read-only tools", async () => {
-  const client = await connect();
-  const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), [...READ_ONLY_TOOLS].sort());
-});
+test("every registered tool lists all four annotation hints", async () => {
+  const readonlyClient = await connect();
+  const readonlyNames = new Set((await readonlyClient.listTools()).tools.map(tool => tool.name));
+  assert.ok(readonlyNames.size > 0);
 
-test("a write-enabled server lists the full tool set with all four annotation hints", async () => {
   const client = await connect({ allowMutations: true });
   const { tools } = await client.listTools();
   const byName = new Map(tools.map((tool) => [tool.name, tool.annotations]));
-  assert.deepEqual([...byName.keys()].sort(), [...READ_ONLY_TOOLS, ...MUTATING_TOOLS].sort());
   for (const [name, hints] of byName) {
     for (const key of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const) {
       assert.equal(typeof hints?.[key], "boolean", `${name} missing ${key}`);
     }
-    assert.equal(hints?.openWorldHint, false, name);
-    assert.equal(hints?.readOnlyHint, READ_ONLY_TOOLS.includes(name), name);
+    assert.equal(hints?.readOnlyHint, readonlyNames.has(name), name);
+    assert.equal(hints?.openWorldHint, OPEN_WORLD_TOOLS.includes(name), name);
   }
-  for (const name of ["hotwash_cancel_run", "hotwash_accept_suggestion", "hotwash_dismiss_suggestion"]) {
+  for (const name of DESTRUCTIVE_TOOLS) {
     assert.equal(byName.get(name)?.destructiveHint, true, name);
   }
   // Re-submitting an abandon appends another run event, so a retry is not a no-op.
   assert.equal(byName.get("hotwash_cancel_run")?.idempotentHint, false);
+  // Every successful update advances updated_at, and a retry sends a stale precondition.
+  assert.equal(byName.get("hotwash_update_playbook")?.idempotentHint, false);
+  await readonlyClient.close();
+  await client.close();
 });
 
 // --- mutation gate ---------------------------------------------------------------

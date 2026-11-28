@@ -130,7 +130,7 @@ export function registerPlaybookWriteTools(server: McpServer, client: HotwashCli
   });
   server.registerTool("hotwash_update_playbook", {
     description: "Update supplied fields of a playbook already tagged soc-bot. Fetches ownership first and refuses human-authored playbooks, then sends the updated_at it read as a precondition: if the playbook changed in between the write is refused and must be re-read. Tags are merged into the existing set: an update can add tags but never removes any (soc-bot and draft stay). Requires HOTWASH_MCP_ALLOW_MUTATIONS=true and confirm: true. Unknown fields and empty patches are refused. Check the playbook before retrying an unconfirmed write.",
-    inputSchema: updateInput, annotations: mutatingTool({ destructive: true, idempotent: true }),
+    inputSchema: updateInput, annotations: mutatingTool({ destructive: true, idempotent: false }),
   }, async args => {
     const blocked = guardMutation(policy, "update this playbook");
     if (blocked) return blocked;
