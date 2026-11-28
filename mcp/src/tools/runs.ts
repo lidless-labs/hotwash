@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiStatusError, ResponseTooLargeError, type HotwashClient } from "../client.js";
-import { fail, guardMutation, mutatingTool, ok, READ_ONLY_TOOL, refuseUnconfirmed, type ToolPolicy, MAX_RESULT_CHARS, UNTRUSTED_NOTICE } from "./_util.js";
-import { readResult } from "./_read.js";
+import { fail, guardMutation, mutatingTool, ok, READ_ONLY_TOOL, refuseUnconfirmed, type ToolPolicy, MAX_RESULT_CHARS } from "./_util.js";
+import { completeReadResult, readResult } from "./_read.js";
 import type { ExecutionEvidence, ExecutionSummary } from "../types.js";
 
 const STEP_STATUSES = ["not_started", "in_progress", "completed", "skipped", "blocked"] as const;
@@ -77,9 +77,10 @@ export function registerRunTools(server: McpServer, client: HotwashClient, polic
     try {
       if (format === "markdown") {
         const text = await client.getRunReportMarkdown(execution_id);
-        if (Buffer.byteLength(text, "utf8") > MAX_RESULT_CHARS) throw new ResponseTooLargeError(MAX_RESULT_CHARS);
-        return { content: [{ type: "text" as const, text: UNTRUSTED_NOTICE }, { type: "text" as const, text }],
-          structuredContent: { warning: UNTRUSTED_NOTICE, coverage: "unverified", gaps: ["report_snapshot", "identity_unbound"] } };
+        if (text.length > MAX_RESULT_CHARS) throw new ResponseTooLargeError(MAX_RESULT_CHARS);
+        const result = completeReadResult({ report_markdown: text, coverage: "unverified", gaps: ["report_snapshot", "identity_unbound"] });
+        if (!result) throw new ResponseTooLargeError(MAX_RESULT_CHARS);
+        return result;
       }
       const source = await client.getRunReport(execution_id);
       const execution = runSummary(source.execution);

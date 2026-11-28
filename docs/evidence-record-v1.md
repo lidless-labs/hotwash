@@ -116,9 +116,22 @@ incomplete quartets, and nonzero padding bits are rejected. The encoded string
 is capped at 34,952,536 characters, and the decoded size is checked separately.
 
 MCP `hotwash_export_run` exports this document for an `execution_id`, with a
-configurable 256 KiB default ceiling (`HOTWASH_MCP_MAX_EXPORT_BYTES`). Oversized
-exports are refused with the REST route for the full document, never partial JSON.
-`hotwash_get_run_report` returns Markdown by default or selected structured JSON.
+configurable 256 KiB default body ceiling (`HOTWASH_MCP_MAX_EXPORT_BYTES`), also
+capped by `HOTWASH_MCP_MAX_RESPONSE_BYTES` (5 MiB by default). It validates
+`format: "evidence-record"` and `format_version: "1"` before returning success.
+Complete exports and Markdown reports use the same warning and escaped
+`<untrusted_hotwash_read_data>` envelope as the investigation reads, in text
+and `structuredContent.untrusted_data`, with no parallel raw document or
+`_untrusted.fields` list. JSON angle brackets are encoded as `\u003c` and
+`\u003e`; JSON decoding recovers the exact complete document under
+`evidence_record` or the original Markdown under `report_markdown`.
+Neither complete-document mode truncates fields or lists. Both enforce
+`MAX_RESULT_CHARS` (200,000) on the final escaped text and serialized
+`structuredContent`, including boundary overhead. Markdown is measured using
+`text.length`, independently of the backend response byte cap. Oversized
+documents are refused with their REST route, never partial JSON or Markdown.
+`hotwash_get_run_report` defaults to Markdown; `format: "json"` returns selected
+structured fields through the existing bounded investigation-read contract.
 
 MCP `hotwash_attach_artifact` accepts optional `source_tool` and `source_ref`
 (nonempty strings up to 1,024 characters) and `observed_at` (RFC3339 with offset).
