@@ -92,9 +92,13 @@ Add it to your MCP client config:
 
 Environment variables read by the server: `HOTWASH_URL` (default `http://localhost:8000`), `HOTWASH_API_KEY` (optional, sent as the API key when the backend requires auth), `HOTWASH_TIMEOUT` (request timeout in seconds, default `30`), `HOTWASH_MCP_ALLOW_MUTATIONS` (set to `true` to enable the state-changing tools, which also requires the loopback HTTP listener: `127.0.0.1` or `::1` with `HOTWASH_MCP_HTTP_TOKEN`; stdio and non-loopback binds stay read-only and do not list them), and `HOTWASH_MCP_ANALYZER_ALLOWLIST` (analyzer IDs `hotwash_run_analyzer` may launch, default `CIRCLHashlookup_1_1,MISP_2_1`).
 
+`HOTWASH_MCP_MAX_EXPORT_BYTES` bounds evidence-record exports (default 262144 bytes,
+256 KiB), additionally capped by `HOTWASH_MCP_MAX_RESPONSE_BYTES` (default 5 MiB).
+Oversized documents are refused explicitly; no partial JSON is returned.
+
 ### Tools
 
-The server registers 12 read-only tools by default and 24 tools when mutations
+The server registers 13 read-only tools by default and 25 tools when mutations
 are enabled on loopback HTTP. All are prefixed `hotwash_` (the remaining
 investigation read tools are listed in [`mcp/README.md`](mcp/README.md)):
 
@@ -104,6 +108,8 @@ investigation read tools are listed in [`mcp/README.md`](mcp/README.md)):
 | `hotwash_get_playbook` | Fetch the full graph (nodes + edges) and metadata for one playbook by id. |
 | `hotwash_create_playbook` | Create a draft playbook from Markdown; always adds the `soc-bot` and `draft` tags. Requires `confirm: true`. |
 | `hotwash_update_playbook` | Update supplied fields of a playbook already tagged `soc-bot`, preconditioned on the `updated_at` it read. Requires `confirm: true`. |
+| `hotwash_get_run_report` | Read a known run report as Markdown (default) or selected structured JSON (`format: "json"`). |
+| `hotwash_export_run` | Export a complete evidence-record JSON document; refuses oversized documents with a REST route for the full export. |
 | `hotwash_list_runs` | Read existing runs newest first by start time, filtered by optional status and playbook id; limit 1 to 200, default 50. Returns incident and playbook titles and ids, status, step counts, and start/completion timestamps. |
 | `hotwash_start_run` | Start a new execution of a playbook against an incident; clones nodes into per-step state and returns the execution id. |
 | `hotwash_query_run` | Get current execution state: status, the full step list with statuses/evidence/notes, and optionally the timeline. |

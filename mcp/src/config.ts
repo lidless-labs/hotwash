@@ -4,6 +4,7 @@ export interface HotwashConfig {
   timeout: number;
   // Byte ceiling for one backend response body. Defaults to 5 MiB.
   maxResponseBytes?: number;
+  maxExportBytes?: number;
   // Operator opt-in for state-changing tools. Defaults to false (read-only).
   // On its own this does not enable writes: see writesEnabled.
   allowMutations?: boolean;
@@ -17,6 +18,8 @@ export interface HotwashConfig {
   // tool arguments. Cortex launches by worker id, a per-deployment hash.
   analyzerAllowlist?: Readonly<Record<string, string>>;
 }
+
+export const DEFAULT_MAX_EXPORT_BYTES = 256 * 1024;
 
 export const DEFAULT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
@@ -54,7 +57,9 @@ export function getConfig(): HotwashConfig {
   const timeout = (Number.isFinite(timeoutSeconds) ? timeoutSeconds : 30) * 1000;
   const maxBytes = parseInt(process.env.HOTWASH_MCP_MAX_RESPONSE_BYTES ?? "", 10);
   const maxResponseBytes = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : DEFAULT_MAX_RESPONSE_BYTES;
+  const exportBytes = Number(process.env.HOTWASH_MCP_MAX_EXPORT_BYTES);
+  const maxExportBytes = Number.isSafeInteger(exportBytes) && exportBytes > 0 ? exportBytes : DEFAULT_MAX_EXPORT_BYTES;
   const allowMutations = TRUTHY.has((process.env.HOTWASH_MCP_ALLOW_MUTATIONS ?? "").trim().toLowerCase());
   const analyzerAllowlist = parseAnalyzerAllowlist(process.env.HOTWASH_MCP_ANALYZER_ALLOWLIST);
-  return { url, apiKey, timeout, maxResponseBytes, allowMutations, analyzerAllowlist };
+  return { url, apiKey, timeout, maxResponseBytes, maxExportBytes, allowMutations, analyzerAllowlist };
 }
