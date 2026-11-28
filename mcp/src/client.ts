@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_RESPONSE_BYTES, type HotwashConfig } from "./config.js";
+import { DEFAULT_MAX_EXPORT_BYTES, DEFAULT_MAX_RESPONSE_BYTES, type HotwashConfig } from "./config.js";
 import type {
   ExecutionDetail,
   ExecutionStep,
@@ -24,6 +24,10 @@ import type {
 const MAX_REDIRECTS = 3;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_ERROR_DETAIL_CHARS = 500;
+
+export class ApiStatusError extends Error {
+  constructor(readonly status: number) { super(`Hotwash API HTTP ${status}`); }
+}
 
 export class ResponseTooLargeError extends Error {
   constructor(limit: number) {
@@ -76,12 +80,14 @@ export class HotwashClient {
   private readonly apiKey?: string;
   private readonly timeout: number;
   private readonly maxResponseBytes: number;
+  private readonly maxExportBytes: number;
 
   constructor(config: HotwashConfig) {
     this.baseUrl = config.url;
     this.origin = new URL(config.url).origin;
     this.apiKey = config.apiKey;
     this.timeout = config.timeout;
+    this.maxExportBytes = config.maxExportBytes ?? DEFAULT_MAX_EXPORT_BYTES;
     this.maxResponseBytes = config.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   }
 
@@ -117,7 +123,7 @@ export class HotwashClient {
     }
   }
 
-  private async request<T>(path: string, init: RequestInit = {}, parseJson = true): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, parseJson = true, limit = this.maxResponseBytes, statusOnly = false): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
@@ -126,7 +132,11 @@ export class HotwashClient {
         headers: { ...this.headers(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...(init.headers as Record<string, string> | undefined) },
         signal: controller.signal,
       });
-      const text = await readBodyLimited(response, this.maxResponseBytes);
+      if (!response.ok && statusOnly) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new ApiStatusError(response.status);
+      }
+      const text = await readBodyLimited(response, limit);
       if (!response.ok) {
         let detail: unknown = response.statusText || `HTTP ${response.status}`;
         try {
@@ -138,7 +148,8 @@ export class HotwashClient {
         }
         throw new Error(`Hotwash API ${response.status}: ${describeDetail(detail)}`);
       }
-      if (!parseJson || !text) return undefined as T;
+      if (!parseJson) return text as T;
+      if (!text) return undefined as T;
       return JSON.parse(text) as T;
     } finally {
       clearTimeout(timer);
@@ -228,7 +239,17 @@ export class HotwashClient {
   }
 
   getRunReport(executionId: number): Promise<RunReport> {
-    return this.evidenceRead(`/api/executions/${executionId}/report`);
+    return this.request(`/api/executions/${executionId}/report`, {}, true, this.maxResponseBytes, true);
+  }
+
+  getRunReportMarkdown(executionId: number): Promise<string> {
+    return this.request(`/api/executions/${executionId}/report/markdown`,
+      { headers: { Accept: "text/markdown" } }, false, this.maxResponseBytes, true);
+  }
+
+  exportRun(executionId: number): Promise<Record<string, unknown>> {
+    return this.request(`/api/executions/${executionId}/export?format=evidence-record`,
+      {}, true, Math.min(this.maxExportBytes, this.maxResponseBytes), true);
   }
 
   async checkFinding(candidate: FindingCheckRequest): Promise<FindingCheckResponse> {

@@ -8,6 +8,8 @@ Version 0.3.0 adds `hotwash_dismiss_suggestion`, completing the suggestion queue
 
 ## What it exposes
 
+13 read-only tools by default, 25 tools with mutations enabled on loopback HTTP.
+
 | Tool | Purpose |
 |------|---------|
 | `hotwash_list_playbooks` | Browse the library, filter by category, tag, or search |
@@ -17,7 +19,8 @@ Version 0.3.0 adds `hotwash_dismiss_suggestion`, completing the suggestion queue
 | `hotwash_start_run` | Begin an execution from a playbook + incident title (+ optional context payload) |
 | `hotwash_query_run` | Get current run state, optionally including the timeline |
 | `hotwash_list_runs` | List existing runs newest first, with optional status/playbook filters and limit 1 to 200 (default 50) |
-| `hotwash_get_run_report` | Read the existing JSON report for a known run |
+| `hotwash_get_run_report` | Read a known run report as Markdown (default) or selected structured JSON (`format: "json"`) |
+| `hotwash_export_run` | Export a complete evidence-record JSON document, or refuse with the full REST route if oversized |
 | `hotwash_list_cases` | Read one finite TheHive case inventory page |
 | `hotwash_get_case` | Read selected fields for a known TheHive case ID |
 | `hotwash_list_case_observables` | Read case-scoped complete hashes and file paths |
@@ -34,6 +37,15 @@ Version 0.3.0 adds `hotwash_dismiss_suggestion`, completing the suggestion queue
 | `hotwash_list_suggestions` | List Wazuh ingest suggestions, filter by state or mapping_id (read-only) |
 | `hotwash_accept_suggestion` | Accept a pending suggestion, creating an Execution (requires `confirm: true`) |
 | `hotwash_dismiss_suggestion` | Dismiss a pending suggestion and anchor its cooldown (requires `confirm: true`) |
+
+Reports use `execution_id` and optional `format` (`markdown` by default, or `json`).
+Markdown is returned as text with an untrusted-source warning. JSON retains the
+selected report fields, escaped evidence boundary, and explicit coverage gaps.
+Markdown exceeding the MCP output limit is refused with its full REST route.
+Exports use `execution_id` and return the complete document as text and
+`structuredContent.evidence_record`, labeled as untrusted source data. Neither
+tool changes a run. Backend 404 and 422 responses become tool errors with the
+HTTP status; backend error details are omitted.
 
 ### Bounded TheHive write tools
 
@@ -182,6 +194,7 @@ Environment variables:
 | `HOTWASH_TIMEOUT` | no | `30` | Request timeout in seconds |
 | `HOTWASH_MCP_ALLOW_MUTATIONS` | no | `false` | Operator switch for state-changing tools. While unset, the server is read-only: start, advance, cancel, attach, accept, dismiss and the four TheHive write tools refuse to run. |
 | `HOTWASH_MCP_ANALYZER_ALLOWLIST` | no | empty (no launches) | Comma-separated `Name=WorkerId` pairs `hotwash_run_analyzer` may launch. See above. |
+| `HOTWASH_MCP_MAX_EXPORT_BYTES` | no | `262144` | Maximum evidence-record export body in bytes (256 KiB); also capped by the response limit. Oversized exports return an explicit refusal and REST route, never partial JSON. |
 | `HOTWASH_MCP_MAX_RESPONSE_BYTES` | no | `5242880` | Largest backend response body the server will read |
 
 ### Safe defaults

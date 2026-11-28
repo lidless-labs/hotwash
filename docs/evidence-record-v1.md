@@ -115,6 +115,11 @@ must use canonical standard base64 with padding when needed. Invalid characters,
 incomplete quartets, and nonzero padding bits are rejected. The encoded string
 is capped at 34,952,536 characters, and the decoded size is checked separately.
 
+MCP `hotwash_export_run` exports this document for an `execution_id`, with a
+configurable 256 KiB default ceiling (`HOTWASH_MCP_MAX_EXPORT_BYTES`). Oversized
+exports are refused with the REST route for the full document, never partial JSON.
+`hotwash_get_run_report` returns Markdown by default or selected structured JSON.
+
 MCP `hotwash_attach_artifact` accepts optional `source_tool` and `source_ref`
 (nonempty strings up to 1,024 characters) and `observed_at` (RFC3339 with offset).
 The client sends them as multipart fields. They persist in `steps_json` and the

@@ -1,8 +1,8 @@
 import { Buffer } from "node:buffer";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { HotwashClient } from "../client.js";
-import { fail, guardMutation, mutatingTool, ok, type ToolPolicy } from "./_util.js";
+import { ApiStatusError, ResponseTooLargeError, type HotwashClient } from "../client.js";
+import { fail, guardMutation, mutatingTool, ok, type ToolPolicy, READ_ONLY_TOOL, UNTRUSTED_NOTICE } from "./_util.js";
 
 const MAX_EVIDENCE_BYTES = 25 * 1024 * 1024;
 const MAX_BASE64_CHARS = 4 * Math.ceil(MAX_EVIDENCE_BYTES / 3);
@@ -81,4 +81,26 @@ export function registerArtifactTools(server: McpServer, client: HotwashClient, 
       }
     },
   );
+}
+
+// Complete documents are returned unchanged or refused, never field-truncated.
+export function registerExportTools(server: McpServer, client: HotwashClient): void {
+  server.registerTool("hotwash_export_run", {
+    description: "Export a run as a complete evidence-record JSON document, subject to the configured byte limit. Read-only; use the REST export route if refused.",
+    inputSchema: z.object({ execution_id: z.number().int().positive() }).strict(),
+    annotations: READ_ONLY_TOOL,
+  }, async ({ execution_id }) => {
+    try {
+      const document = await client.exportRun(execution_id);
+      if (!document || typeof document !== "object" || Array.isArray(document)) throw new Error("Invalid export");
+      // Compact serialization preserves the document without expanding whitespace.
+      return { content: [{ type: "text" as const, text: UNTRUSTED_NOTICE },
+        { type: "text" as const, text: JSON.stringify(document) }],
+        structuredContent: { warning: UNTRUSTED_NOTICE, evidence_record: document } };
+    } catch (error) {
+      if (error instanceof ApiStatusError) return fail(error);
+      if (error instanceof ResponseTooLargeError) return fail(new Error(`Export refused: document exceeds the byte limit. Use GET /api/executions/${execution_id}/export?format=evidence-record for the full document. No partial JSON returned.`));
+      return fail(new Error("Hotwash read failed; evidence-record export unavailable"));
+    }
+  });
 }

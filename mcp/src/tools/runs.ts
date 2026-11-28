@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { HotwashClient } from "../client.js";
-import { fail, guardMutation, mutatingTool, ok, READ_ONLY_TOOL, refuseUnconfirmed, type ToolPolicy } from "./_util.js";
+import { ApiStatusError, ResponseTooLargeError, type HotwashClient } from "../client.js";
+import { fail, guardMutation, mutatingTool, ok, READ_ONLY_TOOL, refuseUnconfirmed, type ToolPolicy, MAX_RESULT_CHARS, UNTRUSTED_NOTICE } from "./_util.js";
 import { readResult } from "./_read.js";
 import type { ExecutionEvidence, ExecutionSummary } from "../types.js";
 
@@ -71,10 +71,16 @@ export function registerRunTools(server: McpServer, client: HotwashClient, polic
   });
 
   server.registerTool("hotwash_get_run_report", {
-    description: "Read the existing JSON report of a known run, with selected steps, timeline and metrics. No state changes or evidence attachments. Truncation and identity gaps remain explicit.",
-    inputSchema: z.object({ execution_id: z.number().int().positive() }).strict(), annotations: READ_ONLY_TOOL,
-  }, async ({ execution_id }) => {
+    description: "Read a known run report as Markdown (default) or selected structured JSON with explicit truncation and identity gaps. Read-only.",
+    inputSchema: z.object({ execution_id: z.number().int().positive(), format: z.enum(["markdown", "json"]).default("markdown") }).strict(), annotations: READ_ONLY_TOOL,
+  }, async ({ execution_id, format }) => {
     try {
+      if (format === "markdown") {
+        const text = await client.getRunReportMarkdown(execution_id);
+        if (Buffer.byteLength(text, "utf8") > MAX_RESULT_CHARS) throw new ResponseTooLargeError(MAX_RESULT_CHARS);
+        return { content: [{ type: "text" as const, text: UNTRUSTED_NOTICE }, { type: "text" as const, text }],
+          structuredContent: { warning: UNTRUSTED_NOTICE, coverage: "unverified", gaps: ["report_snapshot", "identity_unbound"] } };
+      }
       const source = await client.getRunReport(execution_id);
       const execution = runSummary(source.execution);
       if (execution.id !== execution_id) throw new Error("Invalid report identity");
@@ -92,7 +98,11 @@ export function registerRunTools(server: McpServer, client: HotwashClient, polic
         timeline: source.timeline.map(({ timestamp, event_type, actor, description }) => ({ timestamp, event_type, actor, description })),
       };
       return readResult({ report, observed_at: new Date().toISOString(), coverage: "unverified", gaps: [...new Set(gaps)] });
-    } catch { return fail(new Error(`Hotwash read failed; run ${execution_id} report unavailable`)); }
+    } catch (error) {
+      if (error instanceof ApiStatusError) return fail(error);
+      if (error instanceof ResponseTooLargeError) return fail(new Error(`Report refused: output exceeds the limit. Use GET /api/executions/${execution_id}/report${format === "markdown" ? "/markdown" : ""} for the full document.`));
+      return fail(new Error(`Hotwash read failed; run ${execution_id} report unavailable`));
+    }
   });
 
   if (policy?.allowMutations) {

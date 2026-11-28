@@ -5,6 +5,14 @@ version line (`mcp-v*` tags); entries here cover the whole repo.
 
 ## [Unreleased]
 
+### Added
+- MCP `hotwash_export_run` returns complete evidence-record exports with a
+  configurable 256 KiB default byte ceiling and explicit refusal with a REST
+  route for oversized documents. `hotwash_get_run_report` supports Markdown
+  (the default) and selected structured JSON. Both reads retain backend error
+  status without exposing error details.
+
+
 ### Changed
 - `hotwash_list_runs` accepts limits from 1 to 200 (default 50), sends the
   exact requested limit to the existing executions API, and preserves its

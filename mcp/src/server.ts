@@ -2,7 +2,7 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { HotwashClient } from "./client.js";
 import { getConfig, type HotwashConfig } from "./config.js";
-import { registerArtifactTools } from "./tools/artifacts.js";
+import { registerArtifactTools, registerExportTools } from "./tools/artifacts.js";
 import { registerPlaybookTools, registerPlaybookWriteTools } from "./tools/playbooks.js";
 import { registerRunTools } from "./tools/runs.js";
 import { registerSuggestionTools } from "./tools/suggestions.js";
@@ -32,6 +32,7 @@ export function createMcpServer(config: HotwashConfig = getConfig()): McpServer 
   registerPlaybookWriteTools(server, client, policy);
   registerRunTools(server, client, policy);
   registerArtifactTools(server, client, policy);
+  registerExportTools(server, client);
   registerSuggestionTools(server, client, policy);
   registerSocTools(server, client);
   registerSocWriteTools(server, client, policy, config.analyzerAllowlist ?? {});

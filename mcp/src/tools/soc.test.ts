@@ -43,7 +43,7 @@ test("mocked report scenario executes seven finite reads without mutation", asyn
   };
   const client = await connect();
   for (const [name, args] of [
-    ["hotwash_list_runs", {}], ["hotwash_get_run_report", { execution_id: 7 }],
+    ["hotwash_list_runs", {}], ["hotwash_get_run_report", { execution_id: 7, format: "json" }],
     ["hotwash_list_cases", {}], ["hotwash_get_case", { case_id: "~C1" }],
     ["hotwash_list_case_observables", { case_id: "~C1" }], ["hotwash_list_case_comments", { case_id: "~C1" }],
     ["hotwash_get_analyzer_job", { job_id: "~J1" }],
@@ -107,7 +107,7 @@ test("run inventory sends the exact limit and run reports omit raw connector dic
   assert.ok(data.gaps.includes("inventory_limit_reached"));
   assert.equal(data.has_more, undefined);
   assert.equal(urls[0], "http://example.invalid/api/executions?limit=1");
-  const report = await client.callTool({ name: "hotwash_get_run_report", arguments: { execution_id: 7 } });
+  const report = await client.callTool({ name: "hotwash_get_run_report", arguments: { execution_id: 7, format: "json" } });
   assert.notEqual(report.isError, true);
   assert.doesNotMatch(JSON.stringify(report), /secret|token|"raw"/);
 });
@@ -227,7 +227,7 @@ print(json.dumps(_build_report(execution)))
   assert.equal(report.steps[0].evidence[2].result.job_id, "~J1");
   globalThis.fetch = async () => json(report);
   const client = await connect();
-  const result = await client.callTool({ name: "hotwash_get_run_report", arguments: { execution_id: 7 } });
+  const result = await client.callTool({ name: "hotwash_get_run_report", arguments: { execution_id: 7, format: "json" } });
   assert.notEqual(result.isError, true);
   assert.match(JSON.stringify(result), /~C1/);
   assert.match(JSON.stringify(result), /~J1/);
