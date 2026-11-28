@@ -7,16 +7,18 @@ import { fail, ok, READ_ONLY_TOOL } from "./_util.js";
 export function registerPlaybookTools(server: McpServer, client: HotwashClient): void {
   server.tool(
     "hotwash_list_playbooks",
-    "List playbooks in the Hotwash library. Optional filters by category, tag, or search string. Returns id, title, category, tag list, and node count for each match.",
+    "List a page of playbooks in the Hotwash library. Optional filters by category, tag, or search string. Limit defaults to 200 and is capped at 500; offset defaults to 0. Returns id, title, category, tag list, and node count for each match.",
     {
       category: z.string().optional().describe("Filter by category, e.g. 'Incident Response', 'Vulnerability', 'Threat Hunting'."),
       tag: z.string().optional().describe("Filter by tag name."),
       search: z.string().optional().describe("Free-text search across title and description."),
+      limit: z.number().int().min(1).max(500).optional().describe("Maximum playbooks to return (default 200, max 500)."),
+      offset: z.number().int().min(0).optional().describe("Number of matching playbooks to skip (default 0)."),
     },
     READ_ONLY_TOOL,
-    async ({ category, tag, search }) => {
+    async ({ category, tag, search, limit, offset }) => {
       try {
-        const playbooks = await client.listPlaybooks({ category, tag, search });
+        const playbooks = await client.listPlaybooks({ category, tag, search, limit, offset });
         return ok(
           {
             count: playbooks.length,

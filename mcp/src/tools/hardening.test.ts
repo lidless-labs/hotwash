@@ -165,6 +165,22 @@ test("read-only tools keep working while mutations are disabled", async () => {
   assert.deepEqual((result.structuredContent as { count: number }).count, 0);
 });
 
+test("list_playbooks forwards a bounded page request to the API", async () => {
+  let requestedUrl = "";
+  globalThis.fetch = async (url) => {
+    requestedUrl = String(url);
+    return json([{ id: 1, title: "Triage", category: "Incident Response", tags: [], node_count: 1 }]);
+  };
+  const client = await connect({ allowMutations: false });
+  const result = await client.callTool({
+    name: "hotwash_list_playbooks",
+    arguments: { limit: 25, offset: 50 },
+  });
+
+  assert.notEqual(result.isError, true);
+  assert.equal(requestedUrl, "http://example.invalid/api/playbooks?limit=25&offset=50");
+});
+
 test("an enabled mutation still needs confirm: true and forwards it to the backend", async () => {
   const seen: { url: string; body: unknown }[] = [];
   globalThis.fetch = async (url, init) => {

@@ -145,10 +145,10 @@ export class HotwashClient {
     }
   }
 
-  listPlaybooks(filters: { category?: string; tag?: string; search?: string } = {}): Promise<PlaybookSummary[]> {
+  listPlaybooks(filters: { category?: string; tag?: string; search?: string; limit?: number; offset?: number } = {}): Promise<PlaybookSummary[]> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
-      if (value) params.set(key, String(value));
+      if (value !== undefined && value !== "") params.set(key, String(value));
     }
     const qs = params.toString();
     return this.request<PlaybookSummary[]>(`/api/playbooks${qs ? `?${qs}` : ""}`);

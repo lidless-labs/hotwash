@@ -99,7 +99,7 @@ async function parseJsonSafe(response: Response): Promise<any | null> {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function requestWithResponse<T>(path: string, options: RequestInit = {}): Promise<{ data: T; response: Response }> {
   const url = `${API_BASE_URL}${path}`;
   const response = await fetch(url, {
     ...options,
@@ -122,7 +122,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const data = await parseJsonSafe(response);
-  return data as T;
+  return { data: data as T, response };
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const { data } = await requestWithResponse<T>(path, options);
+  return data;
 }
 
 export interface ListPlaybooksFilters {
@@ -131,15 +136,50 @@ export interface ListPlaybooksFilters {
   search?: string;
   sort?: string;
   order?: 'asc' | 'desc';
+  limit?: number;
+  offset?: number;
+}
+
+export interface PlaybookPage {
+  playbooks: ApiPlaybookSummary[];
+  totalCount: number;
+}
+
+export async function listPlaybooksPage(filters: ListPlaybooksFilters = {}): Promise<PlaybookPage> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  });
+  const qs = params.toString();
+  const { data, response } = await requestWithResponse<ApiPlaybookSummary[]>(
+    `/api/playbooks${qs ? `?${qs}` : ''}`
+  );
+  const headerCount = response.headers.get('X-Total-Count');
+  return {
+    playbooks: data,
+    totalCount: headerCount === null ? data.length : Number(headerCount),
+  };
 }
 
 export function listPlaybooks(filters: ListPlaybooksFilters = {}): Promise<ApiPlaybookSummary[]> {
-  const params = new URLSearchParams();
-  Object.entries(filters).forEach(([key, value]) => {
-    if (value) params.set(key, value);
-  });
-  const qs = params.toString();
-  return request<ApiPlaybookSummary[]>(`/api/playbooks${qs ? `?${qs}` : ''}`);
+  return listPlaybooksPage(filters).then((page) => page.playbooks);
+}
+
+export const PLAYBOOK_PAGE_SIZE = 200;
+
+export async function listAllPlaybooks(
+  fetchPage: typeof listPlaybooksPage = listPlaybooksPage
+): Promise<ApiPlaybookSummary[]> {
+  const firstPage = await fetchPage({ limit: PLAYBOOK_PAGE_SIZE, offset: 0 });
+  const playbooks = [...firstPage.playbooks];
+
+  for (let offset = PLAYBOOK_PAGE_SIZE; offset < firstPage.totalCount; offset += PLAYBOOK_PAGE_SIZE) {
+    const page = await fetchPage({ limit: PLAYBOOK_PAGE_SIZE, offset });
+    playbooks.push(...page.playbooks);
+    if (page.playbooks.length === 0) break;
+  }
+
+  return playbooks;
 }
 
 export function getPlaybook(id: string | number): Promise<ApiPlaybook> {

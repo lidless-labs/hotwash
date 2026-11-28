@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useHashRouter } from '../router';
-import { API_BASE_URL } from '../api/client';
+import { API_BASE_URL, listAllPlaybooks } from '../api/client';
 import { authHeaders } from '../api/auth';
 import { parseApiDate, relativeTime } from '../lib/time';
 
@@ -84,15 +84,8 @@ const ExecutionsPage: React.FC = () => {
 
   const fetchPlaybooks = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/playbooks`, {
-        headers: {
-          ...authHeaders(),
-        },
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const list = Array.isArray(data) ? data : data.playbooks || [];
-      setPlaybooks(list.map((p: any) => ({ id: p.id, title: p.title || 'Untitled' })));
+      const data = await listAllPlaybooks();
+      setPlaybooks(data.map((p) => ({ id: p.id, title: p.title || 'Untitled' })));
     } catch {}
   };
 
