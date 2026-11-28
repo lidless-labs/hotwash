@@ -165,6 +165,45 @@ test("read-only tools keep working while mutations are disabled", async () => {
   assert.deepEqual((result.structuredContent as { count: number }).count, 0);
 });
 
+test("list_playbooks reports page totals and a next offset", async () => {
+  let requestedUrl = "";
+  globalThis.fetch = async (url) => {
+    requestedUrl = String(url);
+    return json(
+      [{ id: 1, title: "Triage", category: "Incident Response", tags: [], node_count: 1 }],
+      200,
+      { "X-Total-Count": "60" },
+    );
+  };
+  const client = await connect({ allowMutations: false });
+  const result = await client.callTool({
+    name: "hotwash_list_playbooks",
+    arguments: { limit: 25, offset: 50 },
+  });
+
+  assert.notEqual(result.isError, true);
+  assert.equal(requestedUrl, "http://example.invalid/api/playbooks?limit=25&offset=50");
+  const data = result.structuredContent as {
+    total: number;
+    returned: number;
+    count: number;
+    truncated: boolean;
+    next_offset: number | null;
+  };
+  assert.equal(data.total, 60);
+  assert.equal(data.returned, 1);
+  assert.equal(data.count, 1);
+  assert.equal(data.truncated, true);
+  assert.equal(data.next_offset, 51);
+
+  const invalidLimit = await client.callTool({
+    name: "hotwash_list_playbooks",
+    arguments: { limit: 201 },
+  });
+  assert.equal(invalidLimit.isError, true);
+  assert.equal(requestedUrl, "http://example.invalid/api/playbooks?limit=25&offset=50");
+});
+
 test("an enabled mutation still needs confirm: true and forwards it to the backend", async () => {
   const seen: { url: string; body: unknown }[] = [];
   globalThis.fetch = async (url, init) => {
@@ -207,7 +246,7 @@ test("client follows redirects only within the backend origin", async () => {
     return json([]);
   };
   const result = await new HotwashClient({ url: "http://example.invalid", timeout: 5000 }).listPlaybooks();
-  assert.deepEqual(result, []);
+  assert.deepEqual(result, { playbooks: [], totalCount: 0 });
   assert.deepEqual(requested, ["http://example.invalid/api/playbooks", "http://example.invalid/api/playbooks/"]);
 });
 

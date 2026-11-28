@@ -7,8 +7,20 @@
 import { useMemo, useCallback, useEffect, useState } from 'react';
 import { PlaybookLibraryItem, PlaybookCategory } from '../types';
 import { allPlaybooks } from '../data';
-import { listPlaybooks, getPlaybook, ApiPlaybookSummary, ApiPlaybook } from '../api/client';
+import {
+  listAllPlaybooks,
+  listPlaybooksPage,
+  getPlaybook,
+  ApiPlaybookSummary,
+  ApiPlaybook,
+} from '../api/client';
 import { mapApiPlaybookToLibraryItem } from '../lib/apiPlaybookMapper';
+
+export function loadPlaybookSummaries(
+  fetchPage?: typeof listPlaybooksPage
+): Promise<ApiPlaybookSummary[]> {
+  return listAllPlaybooks(fetchPage);
+}
 
 export interface UsePlaybooksResult {
   /** All playbook library items */
@@ -31,7 +43,7 @@ export function usePlaybooks(): UsePlaybooksResult {
 
     const load = async () => {
       try {
-        const summaries = await listPlaybooks();
+        const summaries = await loadPlaybookSummaries();
         let fullPlaybooks: (ApiPlaybook | ApiPlaybookSummary)[] = summaries;
 
         const needsDetails = summaries.some(

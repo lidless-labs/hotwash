@@ -19,6 +19,10 @@ version line (`mcp-v*` tags); entries here cover the whole repo.
   newest-first order. Full inventories report `inventory_limit_reached`
   instead of fetching a sentinel. Public-entry tests cover stdio and
   Streamable HTTP with a local backend fixture.
+- `GET /api/playbooks` defaults to 200 results and accepts limits up to 500.
+  The default cap is a breaking change for clients that previously expected
+  an unbounded list; use `X-Total-Count` with `limit` and `offset` to retrieve
+  the full library. The response body remains an array.
 - Wazuh `run_active_response` is closed by default: it needs a nonempty
   `HOTWASH_WAZUH_AR_COMMANDS` allow-list (`403` otherwise), `"confirm": true`
   on every request, and supports `"dry_run": true`.
@@ -39,8 +43,9 @@ version line (`mcp-v*` tags); entries here cover the whole repo.
   label upstream-written fields as untrusted; tools declare all four annotation
   hints; the backend client follows redirects only within its own origin and
   reads responses through a byte limit (`HOTWASH_MCP_MAX_RESPONSE_BYTES`).
-  `hotwash_list_playbooks` now returns `{count, playbooks}` instead of a bare
-  array, and `hotwash_list_suggestions` caps `limit` at 200.
+  `hotwash_list_playbooks` returns an object instead of a bare array; it is
+  paginated (`limit` up to 200, `offset`) and reports `total`, `returned`,
+  `truncated` and `next_offset`. `hotwash_list_suggestions` caps `limit` at 200.
 - `hotwash-mcp`: state-changing tools need `HOTWASH_MCP_ALLOW_MUTATIONS=true`
   **and** the loopback HTTP listener (`127.0.0.1` or `::1`) with its dedicated
   `HOTWASH_MCP_HTTP_TOKEN`. The stdio transport stays read-only, and a read-only

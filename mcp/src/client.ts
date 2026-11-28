@@ -35,6 +35,11 @@ export class ResponseTooLargeError extends Error {
   }
 }
 
+export interface PlaybookListPage {
+  playbooks: PlaybookSummary[];
+  totalCount: number;
+}
+
 // A 409 from a playbook PUT means someone else wrote the playbook between the
 // read and the write. The caller re-reads; nothing here echoes backend text.
 export class PlaybookConflictError extends Error {
@@ -123,7 +128,14 @@ export class HotwashClient {
     }
   }
 
-  private async request<T>(path: string, init: RequestInit = {}, parseJson = true, limit = this.maxResponseBytes, statusOnly = false): Promise<T> {
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    parseJson = true,
+    limit = this.maxResponseBytes,
+    statusOnly = false,
+    onResponse?: (response: Response) => void,
+  ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
@@ -132,6 +144,7 @@ export class HotwashClient {
         headers: { ...this.headers(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}), ...(init.headers as Record<string, string> | undefined) },
         signal: controller.signal,
       });
+      onResponse?.(response);
       if (!response.ok && statusOnly) {
         await response.body?.cancel().catch(() => undefined);
         throw new ApiStatusError(response.status);
@@ -156,13 +169,29 @@ export class HotwashClient {
     }
   }
 
-  listPlaybooks(filters: { category?: string; tag?: string; search?: string } = {}): Promise<PlaybookSummary[]> {
+  async listPlaybooks(
+    filters: { category?: string; tag?: string; search?: string; limit?: number; offset?: number } = {},
+  ): Promise<PlaybookListPage> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
-      if (value) params.set(key, String(value));
+      if (value !== undefined && value !== "") params.set(key, String(value));
     }
     const qs = params.toString();
-    return this.request<PlaybookSummary[]>(`/api/playbooks${qs ? `?${qs}` : ""}`);
+    let totalCountHeader: string | null = null;
+    const response = await this.request<unknown>(
+      `/api/playbooks${qs ? `?${qs}` : ""}`,
+      {},
+      true,
+      this.maxResponseBytes,
+      false,
+      (res) => { totalCountHeader = res.headers.get("X-Total-Count"); },
+    );
+    if (!Array.isArray(response)) throw new Error("Invalid playbook list response");
+    const totalCount = totalCountHeader === null ? response.length : Number(totalCountHeader);
+    if (!Number.isSafeInteger(totalCount) || totalCount < response.length) {
+      throw new Error("Invalid playbook total count");
+    }
+    return { playbooks: response as PlaybookSummary[], totalCount };
   }
 
   getPlaybook(id: number): Promise<PlaybookDetail> {

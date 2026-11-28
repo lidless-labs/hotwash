@@ -5,7 +5,7 @@
  * logs them, and displays a fallback UI instead of crashing the whole app.
  */
 
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface ErrorBoundaryProps {
   children: ReactNode;

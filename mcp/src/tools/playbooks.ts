@@ -2,32 +2,47 @@ import { guardMutation, mutatingTool, type ToolPolicy } from "./_util.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { HotwashClient } from "../client.js";
-import { fail, ok, READ_ONLY_TOOL } from "./_util.js";
+import { fail, MAX_ITEMS, ok, READ_ONLY_TOOL } from "./_util.js";
 
 export function registerPlaybookTools(server: McpServer, client: HotwashClient): void {
   server.tool(
     "hotwash_list_playbooks",
-    "List playbooks in the Hotwash library. Optional filters by category, tag, or search string. Returns id, title, category, tag list, and node count for each match.",
+    "List a page of playbooks in the Hotwash library. Optional filters by category, tag, or search string. Limit defaults to 200 and is capped at 200; offset defaults to 0. Returns page counts and a next offset when more results remain.",
     {
       category: z.string().optional().describe("Filter by category, e.g. 'Incident Response', 'Vulnerability', 'Threat Hunting'."),
       tag: z.string().optional().describe("Filter by tag name."),
       search: z.string().optional().describe("Free-text search across title and description."),
+      limit: z.number().int().min(1).max(MAX_ITEMS).default(MAX_ITEMS).describe("Maximum playbooks to return (default 200, max 200)."),
+      offset: z.number().int().min(0).default(0).describe("Number of matching playbooks to skip (default 0)."),
     },
     READ_ONLY_TOOL,
-    async ({ category, tag, search }) => {
+    async ({ category, tag, search, limit, offset }) => {
       try {
-        const playbooks = await client.listPlaybooks({ category, tag, search });
+        const page = await client.listPlaybooks({ category, tag, search, limit, offset });
+        if (!Array.isArray(page.playbooks) || page.playbooks.length > limit) {
+          throw new Error("Invalid playbook page");
+        }
+        const playbooks = page.playbooks.map((p) => ({
+          id: p.id,
+          title: p.title,
+          category: p.category ?? null,
+          tags: (p.tags ?? []).map((t) => t.name),
+          node_count: p.node_count ?? 0,
+          description: p.description ?? null,
+        }));
+        const returned = playbooks.length;
+        const nextOffset = offset + returned;
+        const truncated = nextOffset < page.totalCount;
         return ok(
           {
-            count: playbooks.length,
-            playbooks: playbooks.map((p) => ({
-              id: p.id,
-              title: p.title,
-              category: p.category ?? null,
-              tags: (p.tags ?? []).map((t) => t.name),
-              node_count: p.node_count ?? 0,
-              description: p.description ?? null,
-            })),
+            count: returned,
+            total: page.totalCount,
+            returned,
+            limit,
+            offset,
+            truncated,
+            next_offset: truncated ? nextOffset : null,
+            playbooks,
           },
           ["playbooks[].title", "playbooks[].category", "playbooks[].tags", "playbooks[].description"],
         );

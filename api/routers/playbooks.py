@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import String, cast, desc, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
@@ -203,12 +203,15 @@ def create_playbook(payload: PlaybookCreate, db: Session = Depends(get_db)):
 
 @router.get("/playbooks", response_model=List[PlaybookSummary])
 def list_playbooks(
+    response: Response,
     db: Session = Depends(get_db),
     category: Optional[str] = Query(default=None),
     tag: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     sort: str = Query(default="updated", pattern="^(created|updated|title)$"),
     order: str = Query(default="desc", pattern="^(asc|desc)$"),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ):
     version_counts = (
         db.query(
@@ -247,8 +250,12 @@ def list_playbooks(
         "title": Playbook.title,
     }.get(sort, Playbook.updated_at)
 
-    query = query.order_by(sort_column.asc() if order == "asc" else sort_column.desc())
-    playbooks = query.all()
+    response.headers["X-Total-Count"] = str(query.order_by(None).count())
+    query = query.order_by(
+        sort_column.asc() if order == "asc" else sort_column.desc(),
+        Playbook.id.asc(),
+    )
+    playbooks = query.offset(offset).limit(limit).all()
     return [_build_summary(playbook) for playbook, _ in playbooks]
 
 

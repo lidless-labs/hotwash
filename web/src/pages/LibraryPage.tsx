@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useHashRouter } from '../router';
-import { listPlaybooks, deletePlaybook, listSuggestions, ApiPlaybookSummary } from '../api/client';
+import { listAllPlaybooks, deletePlaybook, listSuggestions, ApiPlaybookSummary } from '../api/client';
 import { allPlaybooks } from '../data';
 import { PlaybookLibraryItem } from '../types';
 import AIImprovePanel from '../components/AIImprovePanel';
@@ -70,7 +70,7 @@ const LibraryPage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const response = await listPlaybooks();
+        const response = await listAllPlaybooks();
         if (!active) return;
         setItems(response.map(mapApiToLibraryItem));
         setUsingFallback(false);

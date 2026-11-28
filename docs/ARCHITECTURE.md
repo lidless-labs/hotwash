@@ -403,3 +403,24 @@ Backend is optional for storage and team sharing.
 - **Editing:** Real-time updates, no lag
 
 For very large playbooks (200+ nodes), consider splitting into multiple playbooks.
+
+## Playbook List API
+
+`GET /api/playbooks` keeps its array response and accepts these query parameters:
+
+| Parameter | Default | Bounds | Description |
+|-----------|---------|--------|-------------|
+| `limit` | `200` | 1 to 500 | Maximum number of playbooks returned |
+| `offset` | `0` | 0 or greater | Number of matching playbooks to skip |
+| `category` | none | | Exact category filter |
+| `tag` | none | | Tag name filter |
+| `search` | none | | Case-insensitive match against title or Markdown content |
+| `sort` | `updated` | `created`, `updated`, or `title` | Primary sort field |
+| `order` | `desc` | `asc` or `desc` | Primary sort direction |
+
+The `X-Total-Count` response header reports the number of matches after filters
+and before `limit` and `offset` are applied. Pages use a stable playbook ID
+secondary sort key. The default cap of 200 is a breaking change for clients
+that previously relied on an unbounded response; use `X-Total-Count` with
+`limit` and `offset` to retrieve the full library. The response body remains an
+array.
