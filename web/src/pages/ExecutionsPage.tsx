@@ -85,7 +85,7 @@ const ExecutionsPage: React.FC = () => {
   const fetchPlaybooks = async () => {
     try {
       const data = await listAllPlaybooks();
-      setPlaybooks(data.map((p) => ({ id: p.id, title: p.title || 'Untitled' })));
+      setPlaybooks(data.map((p) => ({ id: String(p.id), title: p.title || 'Untitled' })));
     } catch {}
   };
 

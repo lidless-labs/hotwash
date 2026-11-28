@@ -19,6 +19,10 @@ version line (`mcp-v*` tags); entries here cover the whole repo.
   newest-first order. Full inventories report `inventory_limit_reached`
   instead of fetching a sentinel. Public-entry tests cover stdio and
   Streamable HTTP with a local backend fixture.
+- `GET /api/playbooks` defaults to 200 results and accepts limits up to 500.
+  The default cap is a breaking change for clients that previously expected
+  an unbounded list; use `X-Total-Count` with `limit` and `offset` to retrieve
+  the full library. The response body remains an array.
 - Wazuh `run_active_response` is closed by default: it needs a nonempty
   `HOTWASH_WAZUH_AR_COMMANDS` allow-list (`403` otherwise), `"confirm": true`
   on every request, and supports `"dry_run": true`.

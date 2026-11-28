@@ -420,4 +420,7 @@ For very large playbooks (200+ nodes), consider splitting into multiple playbook
 
 The `X-Total-Count` response header reports the number of matches after filters
 and before `limit` and `offset` are applied. Pages use a stable playbook ID
-secondary sort key.
+secondary sort key. The default cap of 200 is a breaking change for clients
+that previously relied on an unbounded response; use `X-Total-Count` with
+`limit` and `offset` to retrieve the full library. The response body remains an
+array.

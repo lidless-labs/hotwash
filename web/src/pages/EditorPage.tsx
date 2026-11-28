@@ -163,10 +163,10 @@ const EditorPage: React.FC<EditorPageProps> = ({ playbookId }) => {
     try {
       if (currentId) {
         const updated = await updatePlaybook(currentId, payload);
-        setCurrentId(updated.id);
+        setCurrentId(String(updated.id));
       } else {
         const created = await createPlaybook(payload);
-        setCurrentId(created.id);
+        setCurrentId(String(created.id));
         navigate(`#/editor/${encodeURIComponent(created.id)}`);
       }
       setSaveStatus('saved');

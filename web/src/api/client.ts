@@ -161,10 +161,6 @@ export async function listPlaybooksPage(filters: ListPlaybooksFilters = {}): Pro
   };
 }
 
-export function listPlaybooks(filters: ListPlaybooksFilters = {}): Promise<ApiPlaybookSummary[]> {
-  return listPlaybooksPage(filters).then((page) => page.playbooks);
-}
-
 export const PLAYBOOK_PAGE_SIZE = 200;
 
 export async function listAllPlaybooks(
