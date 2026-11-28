@@ -51,7 +51,7 @@ export function registerArtifactTools(server: McpServer, client: HotwashClient, 
       text: z.string().max(MAX_EVIDENCE_BYTES).optional().describe("UTF-8 text content. Use for log snippets, JSON dumps, etc."),
       base64: z.string().max(MAX_BASE64_CHARS).optional().describe("Base64-encoded binary content. Use for images or non-text artifacts."),
     },
-    mutatingTool({ destructive: false, idempotent: false }),
+    mutatingTool({ destructive: true, idempotent: false }),
     async ({ execution_id, node_id, filename, text, base64, source_tool, source_ref, observed_at }) => {
       const blocked = guardMutation(policy, "attach this artifact");
       if (blocked) return blocked;

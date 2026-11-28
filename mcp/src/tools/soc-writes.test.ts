@@ -68,11 +68,11 @@ for (const [name, args] of validCalls) {
   });
 }
 
-test("the four tools declare non-read-only, non-destructive, closed-world hints", async () => {
+test("the four TheHive and Cortex writes declare non-read-only, additive, open-world hints", async () => {
   const client = await connect();
   const tools = new Map((await client.listTools()).tools.map(tool => [tool.name, tool.annotations]));
   for (const [name] of validCalls) {
-    assert.deepEqual(tools.get(name), { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, name);
+    assert.deepEqual(tools.get(name), { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, name);
   }
   for (const banned of ["delete", "update", "merge", "close", "share"]) {
     assert.equal([...tools.keys()].some(name => /case|observable|comment|analyzer/.test(name) && name.includes(banned)), false, banned);

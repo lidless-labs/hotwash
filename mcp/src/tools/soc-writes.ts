@@ -104,7 +104,7 @@ export function enforceSocBotTag(tags: string[]): string[] {
   return tags.includes(SOC_BOT_TAG) ? [...new Set(tags)] : [...new Set([...tags, SOC_BOT_TAG])];
 }
 
-const WRITE_TOOL = mutatingTool({ destructive: false, idempotent: false });
+const WRITE_TOOL = mutatingTool({ destructive: false, idempotent: false, openWorld: true });
 
 export function registerSocWriteTools(
   server: McpServer,

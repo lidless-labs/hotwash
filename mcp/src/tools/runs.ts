@@ -117,7 +117,7 @@ export function registerRunTools(server: McpServer, client: HotwashClient, polic
         started_by: z.string().optional().describe("Analyst or system identifier kicking off the run."),
         context: z.record(z.string(), z.any()).optional().describe("Free-form context attached to the run, e.g. a Wazuh alert payload, IOC list, or hostname."),
       },
-      mutatingTool({ destructive: false, idempotent: false }),
+      mutatingTool({ destructive: true, idempotent: false }),
       async (args) => {
         const blocked = guardMutation(policy, "start a run");
         if (blocked) return blocked;
