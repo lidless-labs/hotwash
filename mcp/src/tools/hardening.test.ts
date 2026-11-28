@@ -116,6 +116,8 @@ test("every registered tool lists all four annotation hints", async () => {
   }
   // Re-submitting an abandon appends another run event, so a retry is not a no-op.
   assert.equal(byName.get("hotwash_cancel_run")?.idempotentHint, false);
+  // Every successful update advances updated_at, and a retry sends a stale precondition.
+  assert.equal(byName.get("hotwash_update_playbook")?.idempotentHint, false);
   await readonlyClient.close();
   await client.close();
 });
