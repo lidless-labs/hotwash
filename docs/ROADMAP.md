@@ -7,6 +7,8 @@
 
 ### Release sequence
 
+- Compare the deployed workspace with a clean build of the release candidate. The deployment pictured in the README opens on Overview and offers Content, Flowchart, and Source tabs. Bring that interface into the release candidate and verify both pictured routes before tagging.
+
 - Target **Hotwash v0.3.0** after the selected work merges. The last repository release tag is v0.2.2. The changes since then include new investigation tools, reports, and evidence exports. Review the final diff against v0.2.2 and move the shipped entries from Unreleased into a dated changelog section. Include the migration for clients that list more than 200 playbooks. Page through the results using `limit`, `offset`, and `X-Total-Count`.
 - Treat **hotwash-mcp** as a separate version line. The package and MCP handshake already declare 0.4.0. Compare the final tool list and compatibility changes with the published package, check the lockfile and handshake version, and choose the package version before tagging.
 - Run `./scripts/verify` on the release candidate with CI's pinned test dependencies. Inspect the README screenshots and both Mermaid maps in the rendered PR. Verify the package contents with `npm pack --dry-run` from `mcp/` after the build.

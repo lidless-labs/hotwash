@@ -27,14 +27,14 @@
 
 Hotwash turns a Markdown or Mermaid playbook into a flowchart. During an incident, analysts can record decisions and attach evidence to individual steps. An MCP client can inspect the same run and, when writes are enabled, advance it.
 
-![Hotwash editor showing Wazuh triage steps in Markdown alongside their connected flowchart nodes](docs/screenshots/triage-editor.png)
+![Deployed Hotwash Overview showing five playbooks, their node counts, and category coverage](docs/screenshots/workspace-overview.png)
 
-The editor previews this sample runbook as you type. Open the library to explore the bundled playbooks offline.
+The deployed workspace opens on the playbook inventory. Select a playbook and open its Flowchart tab to follow the procedure.
 
 <details>
-<summary>View the offline playbook library</summary>
+<summary>View the Wazuh vulnerability export playbook</summary>
 
-![Library with category filters and bundled playbooks for Python CVEs, outdated software, and Wazuh evidence collection](docs/screenshots/playbook-library.png)
+![Flowchart tab showing the opening phases of the Wazuh before-and-after vulnerability export playbook](docs/screenshots/wazuh-playbook-flowchart.png)
 
 </details>
 
