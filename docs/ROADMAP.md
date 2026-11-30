@@ -1,14 +1,16 @@
 # Roadmap
 
-Hotwash today is an interactive IR playbook builder with a runtime: parse
-Markdown or Mermaid into a flowchart, persist playbooks, run them step by
-step, and generate new ones with AI. The next phase turns that runtime into
-something other tools and AI agents can drive.
+## Proposed next release
 
-The two pillars below are intended to land in parallel; they are independent
-in implementation but reinforce each other in production (Wazuh fires an
-alert, the MCP server lets an agent walk a SOC analyst through the matching
-playbook).
+1. **Preview a Wazuh mapping with a sample alert (medium effort).** Give the mapping owner the matched criteria, cooldown result, and expected outcome before enabling a rule. Reuse the checks in [the ingest service](../api/services/ingest.py). In the acceptance test, previewing the same fixture twice produces the same result and leaves run, suggestion, and suppression records untouched.
+2. **Show ATT&CK techniques in the run report (medium effort).** Analysts can already review suggested techniques in the [mapping panel](../web/src/components/ATTACKMappingPanel.tsx). Save confirmed mappings with the run and include the technique IDs beside the corresponding steps in the [report](../web/src/pages/ReportPage.tsx). Start with one annotated playbook and one older run with no mappings. Older runs should show only techniques recorded at execution time.
+
+### Release sequence
+
+- Target **Hotwash v0.3.0** after the selected work merges. The last repository release tag is v0.2.2. The changes since then include new investigation tools, reports, and evidence exports. Review the final diff against v0.2.2 and move the shipped entries from Unreleased into a dated changelog section. Include the migration for clients that list more than 200 playbooks. Page through the results using `limit`, `offset`, and `X-Total-Count`.
+- Treat **hotwash-mcp** as a separate version line. The package and MCP handshake already declare 0.4.0. Compare the final tool list and compatibility changes with the published package, check the lockfile and handshake version, and choose the package version before tagging.
+- Run `./scripts/verify` on the release candidate with CI's pinned test dependencies. Inspect the README screenshots and both Mermaid maps in the rendered PR. Verify the package contents with `npm pack --dry-run` from `mcp/` after the build.
+- Obtain release approval before pushing a tag. The [CI workflow](../.github/workflows/ci.yml) can publish a new npm package version on **either** a repository `v*` tag or an `mcp-v*` tag. Decide whether the package should ship with this release before creating either tag. After publication, compare the tag SHA with the verified commit and check the installed package version and tool list.
 
 ## Pillar 1: hotwash-mcp (SHIPPED)
 
@@ -30,18 +32,7 @@ clients (Claude Code, OpenClaw, Codex CLI, Cursor, Hermes, etc.).
 | `query_run` | Get current run state (active step, history, decisions taken) |
 | `cancel_run` | Abandon a run with a reason |
 
-### Open design questions
-
-- **Transport.** stdio for local-launched servers; HTTP+SSE for hosted. Likely both.
-- **Auth.** Per-run bearer token issued by the API on `start_run`? Or reuse the existing `X-API-Key`?
-- **AI generation.** Expose `draft_playbook(prompt)` as a tool, or keep generation UI-only? Leaning toward exposing it.
-- **Read vs. write split.** Some clients (OpenClaw subagents) should get read-only by default; needs a tool-allowlist convention.
-
-### Done means
-
-- `npx hotwash-mcp` starts a server pointed at a Hotwash API URL
-- Claude Code config snippet and OpenClaw skill stub in the README
-- Round-trip integration test: list -> start -> advance -> query
+The repository build supports stdio and authenticated Streamable HTTP. It exposes write tools only on the loopback HTTP listener when the operator enables mutations. See the [MCP guide](../mcp/README.md) for the full tool list and client settings.
 
 ## Pillar 2: Wazuh alert ingestion (SHIPPED)
 
