@@ -14,6 +14,7 @@ version line (`mcp-v*` tags); entries here cover the whole repo.
 
 
 ### Changed
+- The README now shows the deployed workspace overview and Wazuh playbook flowchart, with diagrams for Wazuh alert triage and TheHive case investigation.
 - `hotwash_list_runs` accepts limits from 1 to 200 (default 50), sends the
   exact requested limit to the existing executions API, and preserves its
   newest-first order. Full inventories report `inventory_limit_reached`

@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/assets/hotwash-banner.jpg" alt="hotwash banner" width="900">
-</p>
-
-<p align="center">
   <a href="https://lidless.dev"><img src="docs/assets/marks/hotwash-circle.png" width="48" alt="Lidless Labs"></a>
 </p>
 <h1 align="center">⚒️ Hotwash</h1>
@@ -29,9 +25,18 @@
   <img src="https://shieldcn.dev/badge/license-MIT-green.svg" alt="MIT license">
 </p>
 
-Hotwash turns incident-response (IR) playbooks written in Markdown or Mermaid into interactive flowchart runbooks with a real execution engine, so a SOC analyst can build a runbook, kick off a run against a live incident, and track every step, decision, and piece of evidence. The point is that the same run is also drivable by an AI agent: the bundled `hotwash-mcp` Model Context Protocol server exposes the run engine as tools, so an LLM can list playbooks, start a run, advance steps, attach artifacts, and triage the Wazuh ingest queue. Unlike a static playbook doc or a flowchart drawing tool, every Hotwash run is live, audited state that a human and an agent can share.
+Hotwash turns a Markdown or Mermaid playbook into a flowchart. During an incident, analysts can record decisions and attach evidence to individual steps. An MCP client can inspect the same run and, when writes are enabled, advance it.
 
-> Status: WIP. The web app, the FastAPI run engine, the `hotwash-mcp` server (published to npm), and the Wazuh ingest path are working and tested. Some SOAR actions are templates, and the surface is still moving. See [Roadmap](docs/ROADMAP.md).
+![Deployed Hotwash Overview showing five playbooks, their node counts, and category coverage](docs/screenshots/workspace-overview.png)
+
+The deployed workspace opens on the playbook inventory. Select a playbook and open its Flowchart tab to follow the procedure.
+
+<details>
+<summary>View the Wazuh vulnerability export playbook</summary>
+
+![Flowchart tab showing the opening phases of the Wazuh before-and-after vulnerability export playbook](docs/screenshots/wazuh-playbook-flowchart.png)
+
+</details>
 
 ---
 
@@ -71,7 +76,7 @@ The web app works offline for visualization without the backend. The backend is 
 
 ## MCP server: drive runs from an LLM
 
-`hotwash-mcp` ([on npm](https://www.npmjs.com/package/hotwash-mcp)) is a stdio MCP server that wraps the Hotwash REST API. Point it at a running Hotwash backend and any MCP-capable client (Claude Desktop, Claude Code, Cursor, and others) can run incident-response playbooks as tools.
+`hotwash-mcp` ([on npm](https://www.npmjs.com/package/hotwash-mcp)) is a stdio MCP server that wraps the Hotwash REST API. The setup below starts the published npm package. The transport and tool descriptions below refer to the repository build, which also supports authenticated Streamable HTTP.
 
 Add it to your MCP client config:
 
@@ -292,21 +297,60 @@ All actions are templates that teams can customize.
 
 ---
 
-## Wazuh integration
+## How an agent works with Wazuh and TheHive
 
-Hotwash accepts Wazuh alerts via `POST /api/ingest/wazuh` (HMAC-authenticated)
-and matches them against a mapping table that can `auto`-start a run, queue a
-human-review suggestion, or log only. Mappings are managed via
-`/api/ingest/mappings` CRUD. See [docs/WAZUH-INGEST.md](docs/WAZUH-INGEST.md)
-for the integration script template, HMAC scheme, and cooldown semantics.
+### From a Wazuh alert to a run
+
+The Wazuh forwarder sends the alert body, mapping ID, and HMAC signature to Hotwash. For an authenticated alert, the mapping determines whether an analyst gets a review item or a run starts immediately.
+
+```mermaid
+flowchart TD
+    W[Wazuh forwarder] -->|Signed alert| H[Hotwash ingest API]
+    H --> M{Mapping outcome}
+    M -->|Auto| R[Playbook run]
+    M -->|Suggest| Q[Pending suggestion]
+    M -->|Off, mismatch, or cooldown| L[Log outcome]
+    A[Agent via hotwash-mcp] -->|List suggestions| Q
+    Q -->|Accept| R
+    Q -->|Dismiss| D[Dismissed suggestion]
+    A -->|Query steps and evidence| R
+```
+
+An analyst can review a suggestion in the web app. An agent can accept or dismiss one through the write-enabled MCP listener with `confirm: true`. An accepted suggestion carries the alert into the run. [Wazuh mapping and cooldown reference](docs/WAZUH-INGEST.md)
+
+### From an agent investigation to a TheHive case
+
+For a Wazuh SHA-256 finding, the agent can call `hotwash_check_finding` to look for candidates in TheHive cases and local runs. A candidate still needs analyst verification. The agent can inspect case observables before recording a finding. Creating a Hotwash run and creating a TheHive case are separate actions.
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant M as hotwash-mcp
+    participant H as Hotwash API
+    participant T as TheHive
+    A->>M: List cases or read observables
+    M->>H: Request case evidence
+    H->>T: Query configured integration
+    T-->>H: Case records
+    H-->>M: Results
+    M-->>A: Bounded evidence
+    opt Writes enabled on authenticated loopback HTTP
+        A->>M: Create case with confirmation
+        M->>H: Submit bounded case fields
+        H->>T: Create triage case
+        T-->>H: Case ID
+        H-->>M: Created case
+        M-->>A: Case ID for later calls
+    end
+```
+
+New agent-created cases carry the `soc-bot` tag. The agent can use the case ID in a separately confirmed call to add a hash, file path, or internal comment. The diagram describes the repository build. For the HTTP listener and tool list, see the [MCP setup guide](mcp/README.md#http-mode) and [TheHive connector guide](docs/THEHIVE-INTEGRATION.md).
 
 ---
 
 ## Roadmap
 
-Shipped: the `hotwash-mcp` Model Context Protocol server (on npm) that lets AI agents drive playbook runs, and the Wazuh alert ingestion path with HMAC auth, mapping rules, and a human-review suggestion queue. Next up: richer execution reporting, more SOAR targets beyond TheHive, and deeper suggestion-queue workflows.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the full plan.
+The proposed next release starts with a Wazuh mapping preview. An analyst could try a sample alert and see whether the rule would start a run, queue a suggestion, or suppress it. See the [roadmap and versioning plan](docs/ROADMAP.md#proposed-next-release) for acceptance criteria and release checks.
 
 ---
 
@@ -319,7 +363,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the full plan.
 ## What Hotwash is not
 
 - Not a SIEM and not a detection engine. It ingests Wazuh alerts; it does not generate them.
-- Not a turnkey SOAR with vendor integrations for every tool. SOAR actions (`isolate_host`, `block_ioc`, and friends) are templates teams customize; TheHive is the one live integration today.
+- Not a turnkey SOAR with vendor integrations for every tool. SOAR actions (`isolate_host`, `block_ioc`, and friends) are templates teams customize; the backend includes connectors for TheHive, Wazuh, and HTTP webhooks.
 - Not a hosted or multi-tenant service. It is a self-hosted app you run yourself.
 - Not a fully autonomous responder. Destructive MCP tools require explicit confirmation, and `mode=suggest` Wazuh mappings route to a human-review queue by design.
 - Not finished. It is WIP; expect the surface to change.
