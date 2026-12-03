@@ -5,7 +5,7 @@
 fastapi==0.165.0
 
 # ASGI server
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
 
 # Data validation
 pydantic==2.14.4
@@ -17,7 +17,7 @@ python-multipart==0.0.34
 
 # Testing
 pytest==9.2.0
-httpx==0.28.1
+httpx==0.29.0
 # httpx2 is the official httpx successor (github.com/pydantic/httpx2, Tom
 # Christie / Pydantic Services). starlette's TestClient prefers it and warns
 # when only legacy httpx is installed.
