@@ -136,6 +136,37 @@ a total of 25.
   suggestion, and every TheHive or Cortex write require `confirm: true`.
   Cortex launches also require an allowlisted analyzer on a hash observable.
 
+## Why not Shuffle SOAR, TheHive case templates, or Markdown runbooks?
+
+| Approach | Visual flowchart editor | Step-by-step audit trail | LLM / MCP execution |
+| --- | --- | --- | --- |
+| **hotwash** | Yes (React flowchart builder) | Yes (tracked run engine with evidence per step) | Native `hotwash-mcp` package |
+| Shuffle SOAR | Visual automation workflow | Execution logs | Heavy multi-container SOAR |
+| TheHive templates | Linear task checklists | Case task log | No flowchart branching |
+| Wiki / Markdown runbooks | Static text | Copy-paste manual notes | No structured state |
+
+Use Shuffle when you want headless API-to-API SOAR webhooks at scale. Use `hotwash` when you want human-readable incident-response runbooks modeled as visual flowcharts that an analyst or an MCP-connected LLM can step through with a full audit trail.
+
+## FAQ
+
+**Can Claude, Cursor, or Codex drive a `hotwash` runbook?**
+Yes. Connect the bundled `hotwash-mcp` server so an AI client can inspect active runs, advance steps, and log evidence.
+
+**Does `hotwash` integrate with Wazuh alerts?**
+Yes. It supports ingesting Wazuh alerts to kick off matching incident-response playbooks.
+
+**Is `hotwash` self-hosted?**
+Yes. FastAPI backend + React frontend running locally on your own infrastructure under the MIT license.
+
+## Part of Lidless Labs
+
+`hotwash` is maintained by [Lidless Labs](https://lidless.dev) ([GitHub](https://github.com/lidless-labs)). Related SOC and IR tools:
+
+- [wazuh-mcp](https://github.com/lidless-labs/wazuh-mcp) - read-only Wazuh SIEM/XDR alerts, agents, and CVE queries over MCP
+- [thehive-mcp](https://github.com/lidless-labs/thehive-mcp) - TheHive 5 case management and alert triage over MCP
+- [cortex-mcp](https://github.com/lidless-labs/cortex-mcp) - Cortex observable analysis and confirm-gated responders over MCP
+- [soc-stack](https://github.com/lidless-labs/soc-stack) - one-command Proxmox SOC lab with Wazuh, TheHive, Cortex, MISP, Zeek, and Suricata
+
 ## Development
 
 ```sh
